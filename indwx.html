@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HPP Calculator & Inventory Matchakeun</title>
+    <!-- Tailwind CSS for modern rapid styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts - Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Chart.js for beautiful analytics charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Vue 3 CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        matcha: {
+                            50: '#f4f9f1',
+                            100: '#e6f3de',
+                            200: '#cfe7be',
+                            300: '#add493',
+                            400: '#86bc65',
+                            500: '#64a044',
+                            600: '#4d8032',
+                            700: '#3d6429',
+                            800: '#335023',
+                            900: '#2b4420',
+                            950: '#14250e',
+                        },
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        [v-cloak] { display: none !important; }
+        /* Smooth custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cfe7be;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #86bc65;
+        }
+        /* SOP Print Optimization */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #sop-print-area, #sop-print-area * {
+                visibility: visible;
+            }
+            #sop-print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                border: none !important;
+                box-shadow: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-matcha-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 min-h-screen">
+
+    <!-- Vue App Mounting Target -->
+    <div id="app" v-cloak class="flex flex-col md:flex-row min-h-screen">
+        
+        <!-- Sidebar Navigation -->
+        <aside class="w-full md:w-72 bg-matcha-950 text-white flex flex-col justify-between p-6 shrink-0 border-r border-matcha-900/40">
+            <div>
+                <!-- Brand Header -->
+                <div class="flex items-center gap-3 mb-8">
+                    <div class="p-2.5 bg-matcha-400 rounded-xl text-matcha-950 shadow-lg shadow-matcha-500/20">
+                        <i data-lucide="cup-soda" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-extrabold text-lg leading-tight tracking-tight text-white">Matchakeun</h1>
+                        <p class="text-[10px] text-matcha-300 font-semibold uppercase tracking-wider">HPP & Inventory Hub</p>
+                    </div>
+                </div>
+
+                <!-- Navigations -->
+                <nav class="space-y-1.5">
+                    <button v-for="tab in tabs" :key="tab.id"
+                        @click="activeTab = tab.id"
+                        :class="['w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm transition-all font-medium', activeTab === tab.id ? 'bg-matcha-500 text-matcha-950 font-bold shadow-md shadow-matcha-500/10' : 'text-matcha-100 hover:bg-matcha-900/60 hover:text-white']">
+                        <i :data-lucide="tab.icon" class="w-5 h-5 shrink-0"></i>
+                        <span>{{ tab.label }}</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Sidebar Footer & Controls -->
+            <div class="pt-6 border-t border-matcha-900 space-y-4">
+                <div class="bg-matcha-900/50 p-3 rounded-xl flex items-center justify-between">
+                    <div class="flex flex-col">
+                        <span class="text-[10px] text-matcha-300 uppercase font-bold tracking-wider">Metode Data</span>
+                        <span class="text-xs font-semibold text-white">
+                            {{ storageMode === 'cloud' ? '☁️ Cloud Sync Active' : '💾 Penyimpanan Lokal' }}
+                        </span>
+                    </div>
+                    <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></div>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <span class="text-xs text-matcha-300">Tampilan Mode</span>
+                    <button @click="toggleDarkMode" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-matcha-900 hover:bg-matcha-850 text-matcha-200 hover:text-white text-xs transition">
+                        <i :data-lucide="darkMode ? 'sun' : 'moon'" class="w-4 h-4"></i>
+                        <span>{{ darkMode ? 'Terang' : 'Gelap' }}</span>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace Area -->
+        <main class="flex-1 p-6 md:p-8 overflow-y-auto max-w-full">
+            
+            <!-- Header Bar -->
+            <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 pb-5 border-b border-matcha-200/50 dark:border-slate-800">
+                <div>
+                    <span class="text-xs font-bold text-matcha-600 dark:text-matcha-400 uppercase tracking-widest">Aplikasi Pengelola Bisnis</span>
+                    <h2 class="text-2xl md:text-3xl font-black tracking-tight mt-1 capitalize">{{ activeTabLabel }} Hub</h2>
+                </div>
+                <div class="flex flex-wrap gap-2 shrink-0">
+                    <button @click="openImportModal" class="flex items-center gap-2 px-4 py-2 bg-matcha-100 dark:bg-slate-800 text-matcha-800 dark:text-matcha-200 rounded-xl text-xs font-bold hover:bg-matcha-200/80 transition">
+                        <i data-lucide="file-down" class="w-4 h-4"></i> Import CSV
+                    </button>
+                    <button @click="exportAllData" class="flex items-center gap-2 px-4 py-2 bg-matcha-600 hover:bg-matcha-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+                        <i data-lucide="file-up" class="w-4 h-4"></i> Export Cadangan
+                    </button>
+                </div>
+            </header>
+
+            <!-- TAB: Dashboard -->
+            <section v-if="activeTab === 'dashboard'" class="space-y-8 animate-fade-in">
+                <!-- Summary KPI Widget Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    <div class="p-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-matcha-100/50 dark:border-slate-800/80 hover:shadow-md transition">
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-xs font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Total Bahan Baku</span>
+                            <div class="p-2 bg-matcha-50 dark:bg-matcha-950/40 text-matcha-600 rounded-lg">
+                                <i data-lucide="package-open" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <h3 class="text-3xl font-black text-slate-800 dark:text-white">{{ stats.totalBahan }}</h3>
+                        <p class="text-xs text-slate-400 mt-2">Bahan aktif di inventaris</p>
+                    </div>
+
+                    <div class="p-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-matcha-100/50 dark:border-slate-800/80 hover:shadow-md transition">
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-xs font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Menu Terdaftar</span>
+                            <div class="p-2 bg-matcha-50 dark:bg-matcha-950/40 text-matcha-600 rounded-lg">
+                                <i data-lucide="coffee" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <h3 class="text-3xl font-black text-slate-800 dark:text-white">{{ stats.totalMenu }}</h3>
+                        <p class="text-xs text-slate-400 mt-2">Kreasi menu minuman aktif</p>
+                    </div>
+
+                    <div class="p-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-matcha-100/50 dark:border-slate-800/80 hover:shadow-md transition">
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-xs font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Rata-Rata HPP</span>
+                            <div class="p-2 bg-matcha-50 dark:bg-matcha-950/40 text-matcha-600 rounded-lg">
+                                <i data-lucide="calculator" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <h3 class="text-3xl font-black text-slate-800 dark:text-white">Rp {{ formatRupiah(stats.avgHpp) }}</h3>
+                        <p class="text-xs text-slate-400 mt-2">Biaya pokok rata-rata</p>
+                    </div>
+
+                    <div class="p-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-matcha-100/50 dark:border-slate-800/80 hover:shadow-md transition">
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-xs font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Laba Terbesar</span>
+                            <div class="p-2 bg-matcha-50 dark:bg-matcha-950/40 text-matcha-600 rounded-lg">
+                                <i data-lucide="trending-up" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <h3 class="text-lg font-extrabold text-matcha-600 truncate">{{ stats.maxProfitMenu ? stats.maxProfitMenu.nama : 'Tidak Ada' }}</h3>
+                        <p class="text-xs text-slate-400 mt-2">Potensi laba terluas per cup</p>
+                    </div>
+                </div>
+
+                <!-- Alerts and Stock Warning Panels -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Low Stock Alerts -->
+                    <div class="lg:col-span-2 p-6 bg-white dark:bg-slate-800 rounded-2xl border border-matcha-100/50 dark:border-slate-800/80">
+                        <div class="flex justify-between items-center mb-5">
+                            <h4 class="text-base font-extrabold flex items-center gap-2 text-rose-600">
+                                <i data-lucide="alert-triangle" class="w-5 h-5 shrink-0 animate-bounce"></i>
+                                <span>Peringatan Stok Menipis ({{ stats.lowStockItems.length }})</span>
+                            </h4>
+                        </div>
+                        <div v-if="stats.lowStockItems.length === 0" class="p-8 text-center text-slate-400">
+                            <i data-lucide="check-circle" class="w-8 h-8 mx-auto text-matcha-500 mb-2"></i>
+                            <p class="text-sm font-semibold">Seluruh stok bahan baku dalam batas aman.</p>
+                        </div>
+                        <div v-else class="space-y-2.5 max-h-64 overflow-y-auto pr-2">
+                            <div v-for="item in stats.lowStockItems" :key="item.id" class="flex justify-between items-center p-3.5 bg-rose-50/50 dark:bg-rose-950/10 rounded-xl border border-rose-100/60 dark:border-rose-900/30">
+                                <div>
+                                    <h5 class="text-sm font-bold text-slate-800 dark:text-white">{{ item.nama }}</h5>
+                                    <p class="text-xs text-slate-400">Pemasok: {{ item.supplier }}</p>
+                                </div>
+                                <div class="text-right">
+                                    <span class="px-2.5 py-1 bg-rose-100 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 text-xs font-bold rounded-lg">
+                                        Stok: {{ item.stok }} {{ item.satuan }}
+                                    </span>
+                                    <p class="text-[10px] text-rose-500 mt-1">Batas aman: {{ item.stokMin }} {{ item.satuan }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Fast Simulation Entry Card -->
+                    <div class="p-6 bg-matcha-100/40 dark:bg-slate-800/40 rounded-2xl border border-matcha-200 dark:border-slate-800 flex flex-col justify-between">
+                        <div>
+                            <h4 class="text-base font-black text-matcha-900 dark:text-matcha-300 flex items-center gap-2">
+                                <i data-lucide="sliders" class="w-5 h-5"></i>
+                                <span>Simulasi Laba Cepat</span>
+                            </h4>
+                            <p class="text-xs text-matcha-700 dark:text-matcha-400/80 leading-relaxed mt-2">
+                                Atur strategi promosi secara dinamis, hitung titik balik modal bisnis minuman Anda dengan slider instan.
+                            </p>
+                        </div>
+                        <button @click="activeTab = 'simulasi'" class="w-full mt-6 py-3 bg-matcha-600 hover:bg-matcha-700 text-white rounded-xl text-xs font-bold tracking-wide transition shadow-sm">
+                            Buka Simulator Laba
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Database Overview Mini Table -->
+                <div class="p-6 bg-white dark:bg-slate-800 rounded-2xl border border-matcha-100/50 dark:border-slate-800/80">
+                    <h4 class="text-base font-extrabold mb-4">Daftar Menu HPP Aktif</h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                          <thead>
+                            <tr class="border-b border-slate-100 dark:border-slate-800 text-xs font-bold text-slate-400 dark:text-slate-500">
+                              <th class="py-3">Menu</th>
+                              <th class="py-3">HPP Pokok</th>
+                              <th class="py-3">Target Margin</th>
+                              <th class="py-3 text-right">Rekomendasi Jual</th>
+                            </tr>
+                          </thead>
+                          <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 text-sm">
+                            <tr v-for="menu in resep" :key="menu.id" class="hover:bg-slate-50/50 dark:hover:bg-slate-900/30">
+                              <td class="py-3 font-semibold text-matcha-700 dark:text-matcha-400">{{ menu.nama }}</td>
+                              <td class="py-3 font-medium">Rp {{ formatRupiah(calculateHpp(menu)) }}</td>
+                              <td class="py-3 text-xs font-bold">{{ menu.targetMargin }}%</td>
+                              <td class="py-3 font-bold text-right text-slate-800 dark:text-white">Rp {{ formatRupiah(calculateRecommendedPrice(calculateHpp(menu), menu.targetMargin)) }}</td>
+                            </tr>
+                            <tr v-if="resep.length === 0">
+                              <td colspan="4" class="py-8 text-center text-slate-400 text-xs">Belum ada menu terdaftar. Silakan menuju tab Database Menu.</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: Database Bahan -->
+            <section v-if="activeTab === 'bahan'" class="space-y-6 animate-fade-in">
+                <!-- Search and Action Bar -->
+                <div class="flex flex-col md:flex-row gap-4 justify-between items-start md:items-center">
+                    <div class="flex flex-wrap gap-2 w-full md:w-auto">
+                        <div class="relative w-full sm:w-64">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <i data-lucide="search" class="w-4 h-4"></i>
+                            </span>
+                            <input v-model="searchBahanQuery" type="text" placeholder="Cari bahan..." class="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium focus:outline-none focus:border-matcha-500">
+                        </div>
+                        <select v-model="filterKategori" class="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold focus:outline-none focus:border-matcha-500">
+                            <option value="Semua">Semua Kategori</option>
+                            <option value="Bubuk">Bubuk</option>
+                            <option value="Cair">Cair</option>
+                            <option value="Kemasan">Kemasan</option>
+                            <option value="Lainnya">Lainnya</option>
+                        </select>
+                    </div>
+
+                    <div class="flex gap-2 w-full sm:w-auto justify-end">
+                        <button @click="exportBahanCsv" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+                            <i data-lucide="download" class="w-4 h-4"></i> CSV
+                        </button>
+                        <button @click="openBahanModal('add')" class="px-4 py-2 bg-matcha-600 hover:bg-matcha-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-md shadow-matcha-600/10">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Tambah Bahan
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Database Inventory Table -->
+                <div class="bg-white dark:bg-slate-800 rounded-2xl border border-matcha-100/50 dark:border-slate-800/80 overflow-hidden shadow-sm">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead>
+                                <tr class="bg-matcha-50/50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 text-xs font-extrabold text-slate-400 dark:text-slate-500">
+                                    <th class="p-4">Bahan Baku</th>
+                                    <th class="p-4">Kategori & Merk</th>
+                                    <th class="p-4 text-right">Berat Bersih</th>
+                                    <th class="p-4 text-right">Harga Beli</th>
+                                    <th class="p-4 text-right text-matcha-600">Per Gram/Ml</th>
+                                    <th class="p-4 text-center">Stok Gudang</th>
+                                    <th class="p-4">Supplier</th>
+                                    <th class="p-4 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
+                                <tr v-for="item in filteredBahan" :key="item.id" class="hover:bg-slate-50/40 dark:hover:bg-slate-900/30">
+                                    <td class="p-4">
+                                        <p class="font-extrabold text-slate-800 dark:text-white">{{ item.nama }}</p>
+                                        <p class="text-[10px] text-slate-400 italic mt-0.5">{{ item.catatan || 'Tidak ada catatan' }}</p>
+                                    </td>
+                                    <td class="p-4 space-y-1">
+                                        <span class="px-2 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded text-[10px] font-bold mr-1.5">{{ item.kategori }}</span>
+                                        <span class="text-slate-500 font-semibold text-[10px]">{{ item.merk }}</span>
+                                    </td>
+                                    <td class="p-4 text-right font-medium text-slate-700 dark:text-slate-300">{{ item.beratBersih }} {{ item.satuan }}</td>
+                                    <td class="p-4 text-right font-bold text-slate-800 dark:text-white">Rp {{ formatRupiah(item.hargaBeli) }}</td>
+                                    <td class="p-4 text-right font-bold text-matcha-600 dark:text-matcha-400">Rp {{ formatRupiah(getUnitCost(item).toFixed(2)) }}</td>
+                                    <td class="p-4 text-center">
+                                        <span :class="['px-2 py-1 text-[10px] font-extrabold rounded-lg', item.stok <= item.stokMin ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300' : 'bg-matcha-100 text-matcha-800 dark:bg-matcha-950/40 dark:text-matcha-300']">
+                                            {{ item.stok }} {{ item.satuan }}
+                                        </span>
+                                    </td>
+                                    <td class="p-4 text-slate-500 font-semibold">{{ item.supplier }}</td>
+                                    <td class="p-4 text-center">
+                                        <div class="flex justify-center gap-2">
+                                            <button @click="openBahanModal('edit', item)" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-750 text-matcha-600 rounded" title="Edit">
+                                                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                            </button>
+                                            <button @click="deleteBahan(item.id)" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-750 text-rose-600 rounded" title="Hapus">
+                                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr v-if="filteredBahan.length === 0">
+                                    <td colspan="8" class="p-8 text-center text-slate-400">Tidak ada bahan yang ditemukan.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: Database Resep -->
+            <section v-if="activeTab === 'resep'" class="space-y-6 animate-fade-in">
+                <!-- Search and Creation bar -->
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div class="relative w-full sm:w-64">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                            <i data-lucide="search" class="w-4 h-4"></i>
+                        </span>
+                        <input v-model="searchResepQuery" type="text" placeholder="Cari resep..." class="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium focus:outline-none focus:border-matcha-500">
+                    </div>
+                    <button @click="openResepModal('add')" class="px-4 py-2 bg-matcha-600 hover:bg-matcha-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-md shadow-matcha-600/10 shrink-0">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Tambah Resep Baru
+                    </button>
+                </div>
+
+                <!-- Recipe Cards Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div v-for="menu in filteredResep" :key="menu.id" class="p-6 bg-white dark:bg-slate-800 rounded-2xl border border-matcha-100/50 dark:border-slate-800/80 flex flex-col justify-between hover:shadow-md transition">
+                        
+                        <!-- Header recipe info -->
+                        <div class="flex justify-between items-start gap-4 mb-4">
+                            <div>
+                                <span class="px-2 py-0.5 bg-matcha-100 dark:bg-matcha-950/30 text-matcha-800 dark:text-matcha-300 rounded text-[10px] font-extrabold tracking-wide uppercase">{{ menu.ukuranAsal }} Base</span>
+                                <h3 class="text-lg font-black text-slate-800 dark:text-white mt-1">{{ menu.nama }}</h3>
+                                <p class="text-[10px] text-slate-400 mt-1">Revisi: v{{ menu.riwayat.length }} ({{ menu.riwayat[menu.riwayat.length-1]?.tanggal || '-' }})</p>
+                            </div>
+                            <div class="flex gap-1.5">
+                                <button @click="duplicateResep(menu)" class="p-1.5 bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-600 transition" title="Gandakan Menu">
+                                    Salin
+                                </button>
+                                <button @click="deleteResep(menu.id)" class="p-1.5 bg-rose-50 dark:bg-rose-950/20 text-rose-600 rounded-lg text-xs font-bold hover:bg-rose-100 dark:hover:bg-rose-900/30 transition" title="Hapus">
+                                    <i data-lucide="trash" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Ingredients Checklist Summary -->
+                        <div class="border-t border-b border-slate-100 dark:border-slate-800 py-3 space-y-2">
+                            <span class="text-[10px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Bahan & Takaran Pokok</span>
+                            <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                                <div v-for="(ing, i) in menu.bahanList" :key="i" class="flex justify-between text-xs">
+                                    <span class="text-slate-600 dark:text-slate-300">🌿 {{ getBahanName(ing.bahanId) }} ({{ ing.jumlah }} {{ getBahanUnit(ing.bahanId) }})</span>
+                                    <span class="font-semibold text-slate-700 dark:text-slate-200">Rp {{ formatRupiah(calculateIngredientCost(ing)) }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Pricing Summary metrics -->
+                        <div class="grid grid-cols-2 gap-4 bg-matcha-50/40 dark:bg-slate-900/50 p-4 rounded-xl text-center my-4">
+                            <div>
+                                <span class="text-[9px] text-slate-400 dark:text-slate-500 font-extrabold uppercase">Total HPP</span>
+                                <p class="font-extrabold text-sm text-rose-600 dark:text-rose-400">Rp {{ formatRupiah(calculateHpp(menu)) }}</p>
+                            </div>
+                            <div>
+                                <span class="text-[9px] text-slate-400 dark:text-slate-500 font-extrabold uppercase">Saran Jual ({{ menu.targetMargin }}%)</span>
+                                <p class="font-extrabold text-sm text-matcha-600 dark:text-matcha-400">Rp {{ formatRupiah(calculateRecommendedPrice(calculateHpp(menu), menu.targetMargin)) }}</p>
+                            </div>
+                        </div>
+
+                        <!-- Interaction Buttons -->
+                        <div class="flex gap-2">
+                            <button @click="openSopModal(menu)" class="flex-1 py-2 bg-sky-100 dark:bg-sky-950/30 text-sky-800 dark:text-sky-300 rounded-xl text-xs font-bold hover:bg-sky-200/50 transition">
+                                SOP Card
+                            </button>
+                            <button @click="openResizeModal(menu)" class="flex-1 py-2 bg-teal-100 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300 rounded-xl text-xs font-bold hover:bg-teal-200/50 transition">
+                                Resize Porsi
+                            </button>
+                            <button @click="openResepModal('edit', menu)" class="px-4 py-2 bg-matcha-600 hover:bg-matcha-700 text-white rounded-xl text-xs font-black transition shadow-sm shrink-0">
+                                Edit
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: Simulator & Proyeksi Laba -->
+            <section v-if="activeTab === 'simulasi'" class="space-y-6 animate-fade-in">
+                <div v-if="resep.length === 0" class="p-12 text-center bg-white dark:bg-slate-800 rounded-2xl border border-matcha-100/50">
+                    <i data-lucide="info" class="w-12 h-12 mx-auto text-amber-500 mb-2"></i>
+                    <h3 class="text-base font-bold">Resep Kosong</h3>
+                    <p class="text-xs text-slate-400 mt-1">Buat minimal satu menu resep untuk memulai simulasi harga dan laba harian.</p>
+                </div>
+                <div v-else class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                    
+                    <!-- Simulation Input Box (5 columns) -->
+                    <div class="lg:col-span-5 bg-white dark:bg-slate-800 p-6 rounded-2xl border border-matcha-100/50 dark:border-slate-800/80 space-y-6 shadow-sm">
+                        <h4 class="text-base font-black">Konfigurasi Simulator</h4>
+                        
+                        <!-- Select Recipe target -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 mb-1.5">Menu Target Simulasi</label>
+                            <select v-model="simResepId" @change="onSimResepChange" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold">
+                                <option v-for="r in resep" :key="r.id" :value="r.id">{{ r.nama }}</option>
+                            </select>
+                        </div>
+
+                        <!-- Price range slider -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-xs font-bold text-slate-400">Harga Jual Simulasi</label>
+                                <span class="font-extrabold text-matcha-600 text-base">Rp {{ formatRupiah(simHarga) }}</span>
+                            </div>
+                            <input v-model.number="simHarga" type="range" :min="Math.round(currentSimHpp * 1.1)" :max="currentSimHpp * 5" step="500" class="w-full accent-matcha-600 cursor-pointer">
+                            <div class="flex justify-between text-[10px] text-slate-400 mt-1.5 font-bold">
+                                <span>Min: Rp {{ formatRupiah(Math.round(currentSimHpp * 1.1)) }}</span>
+                                <span>Max: Rp {{ formatRupiah(currentSimHpp * 5) }}</span>
+                            </div>
+                        </div>
+
+                        <!-- Discount and taxation simulators -->
+                        <div class="p-4 bg-matcha-50/50 dark:bg-matcha-950/20 rounded-xl space-y-4 border border-matcha-100/50 dark:border-slate-800">
+                            <span class="text-[10px] font-extrabold uppercase tracking-widest text-matcha-800 dark:text-matcha-300 block">Promo & Potongan digital</span>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-400 mb-1">Diskon Promo (%)</label>
+                                    <input v-model.number="simDiskon" type="number" min="0" max="90" class="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-400 mb-1">Biaya Merchant/PPN (%)</label>
+                                    <input v-model.number="simPajak" type="number" min="0" max="30" class="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Target Sales and open days -->
+                        <div class="space-y-4">
+                            <span class="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 block">Proyeksi Penjualan</span>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-400 mb-1">Cup Terjual / Hari</label>
+                                    <input v-model.number="simVolumeHari" type="number" min="1" class="w-full px-4 py-2 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-400 mb-1">Hari Buka / Bulan</label>
+                                    <input v-model.number="simHariBuka" type="number" min="1" max="31" class="w-full px-4 py-2 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Simulation results and targets outputs (7 columns) -->
+                    <div class="lg:col-span-7 space-y-6">
+                        
+                        <!-- Top KPI Outputs Grid -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div class="p-6 bg-matcha-600 text-white rounded-2xl shadow-md flex flex-col justify-between">
+                                <div>
+                                    <span class="text-xs uppercase font-extrabold text-matcha-100 tracking-wider">Persentase Margin Bersih</span>
+                                    <h4 class="text-4xl font-black mt-2">{{ simResults.marginPersen.toFixed(1) }}%</h4>
+                                </div>
+                                <p class="text-[10px] text-matcha-100 leading-relaxed mt-4">Laba bersih sudah dipotong diskon {{ simDiskon }}% dan PPN/Merchant {{ simPajak }}%.</p>
+                            </div>
+
+                            <div class="p-6 bg-white dark:bg-slate-800 rounded-2xl border border-matcha-100/50 dark:border-slate-800/80 flex flex-col justify-between">
+                                <div>
+                                    <span class="text-xs uppercase font-extrabold text-slate-400 tracking-wider block">Laba Bersih Per Cup</span>
+                                    <h4 class="text-3xl font-black mt-2 text-matcha-600">Rp {{ formatRupiah(Math.round(simResults.labaPerCup)) }}</h4>
+                                </div>
+                                <div class="pt-3 border-t border-slate-100 dark:border-slate-750 text-xs flex justify-between">
+                                    <span class="text-slate-400 font-bold">HPP Pokok:</span>
+                                    <span class="font-extrabold text-slate-700 dark:text-slate-200">Rp {{ formatRupiah(currentSimHpp) }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Financial predictions panels -->
+                        <div class="p-6 bg-white dark:bg-slate-800 rounded-2xl border border-matcha-100/50 dark:border-slate-800/80 space-y-6 shadow-sm">
+                            <h4 class="text-base font-black">Estimasi Proyeksi Keuntungan</h4>
+                            
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+                                <div class="p-3 bg-slate-50 dark:bg-slate-900 rounded-xl">
+                                    <span class="text-[9px] text-slate-400 font-bold uppercase block">Harian</span>
+                                    <p class="text-sm font-black text-slate-700 dark:text-slate-300 mt-1">Rp {{ formatRupiah(Math.round(simResults.labaHari)) }}</p>
+                                </div>
+                                <div class="p-3 bg-slate-50 dark:bg-slate-900 rounded-xl">
+                                    <span class="text-[9px] text-slate-400 font-bold uppercase block">Mingguan</span>
+                                    <p class="text-sm font-black text-slate-700 dark:text-slate-300 mt-1">Rp {{ formatRupiah(Math.round(simResults.labaMinggu)) }}</p>
+                                </div>
+                                <div class="p-3 bg-slate-50 dark:bg-slate-900 rounded-xl">
+                                    <span class="text-[9px] text-slate-400 font-bold uppercase block">Bulanan</span>
+                                    <p class="text-base font-black text-matcha-600 dark:text-matcha-400 mt-1">Rp {{ formatRupiah(Math.round(simResults.labaBulan)) }}</p>
+                                </div>
+                                <div class="p-3 bg-slate-50 dark:bg-slate-900 rounded-xl">
+                                    <span class="text-[9px] text-slate-400 font-bold uppercase block">Tahunan</span>
+                                    <p class="text-sm font-black text-slate-700 dark:text-slate-300 mt-1">Rp {{ formatRupiah(Math.round(simResults.labaTahun)) }}</p>
+                                </div>
+                            </div>
+
+                            <div class="p-4 bg-yellow-50 dark:bg-yellow-950/20 rounded-xl border border-yellow-100/60 dark:border-yellow-900/30 text-xs flex justify-between items-center gap-4">
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="target" class="w-5 h-5 text-amber-600 shrink-0"></i>
+                                    <span><strong>Break Even Point (BEP):</strong> {{ simResults.bepCup }} Cup Penjualan (Asumsi modal awal operasional Rp 1.500.000).</span>
+                                </div>
+                            </div>
+
+                            <div class="pt-4 border-t border-slate-100 dark:border-slate-750 flex justify-end">
+                                <button @click="logPenjualan" class="px-6 py-3 bg-matcha-600 hover:bg-matcha-700 text-white text-xs font-extrabold rounded-xl transition shadow-sm flex items-center gap-2">
+                                    <i data-lucide="clipboard-list" class="w-4 h-4"></i> Catat Penjualan & Kurangi Stok
+                                </button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: Analisis Bisnis -->
+            <section v-if="activeTab === 'analisis'" class="space-y-6 animate-fade-in">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Graph Chart Container -->
+                    <div class="p-6 bg-white dark:bg-slate-800 rounded-2xl border border-matcha-100/50 dark:border-slate-800/80">
+                        <h4 class="text-base font-extrabold mb-4">Grafik Laba per Menu</h4>
+                        <div class="relative h-64 flex items-center justify-center">
+                            <!-- Safe custom reactive SVG Graph instead of risky iframe canvas context -->
+                            <div class="w-full h-full space-y-4 overflow-y-auto">
+                                <div v-for="menu in resep" :key="menu.id" class="space-y-1">
+                                    <div class="flex justify-between text-xs font-bold">
+                                        <span class="text-slate-600 dark:text-slate-300">{{ menu.nama }}</span>
+                                        <span class="text-matcha-600">Potensi Laba: Rp {{ formatRupiah(calculateRecommendedPrice(calculateHpp(menu), menu.targetMargin) - calculateHpp(menu)) }}</span>
+                                    </div>
+                                    <div class="w-full bg-slate-100 dark:bg-slate-750 h-5 rounded-full overflow-hidden relative">
+                                        <div :style="{ width: Math.min(100, ((calculateRecommendedPrice(calculateHpp(menu), menu.targetMargin) - calculateHpp(menu)) / 25000) * 100) + '%' }" class="bg-matcha-500 h-full rounded-full transition-all"></div>
+                                        <span class="absolute left-2.5 top-0.5 text-[9px] font-extrabold text-matcha-950">HPP Pokok: Rp {{ formatRupiah(calculateHpp(menu)) }}</span>
+                                    </div>
+                                </div>
+                                <div v-if="resep.length === 0" class="p-8 text-center text-slate-400 text-xs">Belum ada menu untuk dianalisis.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Structure analysis details -->
+                    <div class="p-6 bg-white dark:bg-slate-800 rounded-2xl border border-matcha-100/50 dark:border-slate-800/80 space-y-4">
+                        <h4 class="text-base font-extrabold">Analisis Rekapitulasi Struktur HPP</h4>
+                        
+                        <div class="space-y-3">
+                            <div class="p-4 bg-matcha-50/50 dark:bg-matcha-950/20 rounded-xl border border-matcha-100/30">
+                                <span class="text-[10px] text-matcha-800 dark:text-matcha-300 font-extrabold uppercase">Menu Margin Tertinggi</span>
+                                <h5 class="text-base font-black mt-1">{{ stats.maxProfitMenu ? stats.maxProfitMenu.nama : 'Tidak ada' }}</h5>
+                                <p class="text-xs text-slate-400 mt-1">Estimasi laba bersih: Rp {{ stats.maxProfitMenu ? formatRupiah(calculateRecommendedPrice(calculateHpp(stats.maxProfitMenu), stats.maxProfitMenu.targetMargin) - calculateHpp(stats.maxProfitMenu)) : 0 }}</p>
+                            </div>
+
+                            <div class="p-4 bg-rose-50/50 dark:bg-rose-950/15 rounded-xl border border-rose-100/40">
+                                <span class="text-[10px] text-rose-800 dark:text-rose-300 font-extrabold uppercase">Menu HPP Tertinggi</span>
+                                <h5 class="text-base font-black mt-1">{{ stats.highestHppMenu ? stats.highestHppMenu.nama : 'Tidak ada' }}</h5>
+                                <p class="text-xs text-slate-400 mt-1">HPP Pokok: Rp {{ stats.highestHppMenu ? formatRupiah(calculateHpp(stats.highestHppMenu)) : 0 }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sales history Log -->
+                <div class="p-6 bg-white dark:bg-slate-800 rounded-2xl border border-matcha-100/50 dark:border-slate-800/80">
+                    <h4 class="text-base font-extrabold mb-4">Riwayat Transaksi Penjualan & Pengurangan Stok</h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead>
+                                <tr class="border-b border-slate-100 dark:border-slate-800 text-xs font-extrabold text-slate-400 dark:text-slate-500">
+                                    <th class="py-2.5">Waktu Transaksi</th>
+                                    <th class="py-2.5">Menu Terjual</th>
+                                    <th class="py-2.5 text-right">Volume</th>
+                                    <th class="py-2.5 text-right">Total Pendapatan</th>
+                                    <th class="py-2.5 text-right text-matcha-600">Total Keuntungan</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                                <tr v-for="log in penjualanLog" :key="log.id" class="hover:bg-slate-50/40 dark:hover:bg-slate-900/30">
+                                    <td class="py-2.5 text-slate-400">{{ log.tanggal }}</td>
+                                    <td class="py-2.5 font-bold">{{ log.namaResep }}</td>
+                                    <td class="py-2.5 text-right font-semibold">{{ log.jumlahCup }} Cup</td>
+                                    <td class="py-2.5 text-right font-medium">Rp {{ formatRupiah(Math.round(log.totalPendapatan)) }}</td>
+                                    <td class="py-2.5 text-right font-bold text-matcha-600 dark:text-matcha-450">Rp {{ formatRupiah(Math.round(log.totalKeuntungan)) }}</td>
+                                </tr>
+                                <tr v-if="penjualanLog.length === 0">
+                                    <td colspan="5" class="py-8 text-center text-slate-400">Belum ada transaksi penjualan terekam.</td>
+                                end of table data
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- MODAL: ADD/EDIT BAHAN BAKU -->
+        <div v-if="modalBahan.show" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-lg shadow-2xl border border-slate-100 dark:border-slate-700 animate-scale-in">
+                <h3 class="text-lg font-black mb-4">{{ modalBahan.mode === 'add' ? 'Tambah Bahan Baku Baru' : 'Edit Bahan Baku' }}</h3>
+                <form @submit.prevent="saveBahan" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="col-span-2">
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Nama Bahan Baku</label>
+                            <input v-model="modalBahan.form.nama" type="text" required placeholder="Contoh: Matcha Powder Grade A" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none focus:border-matcha-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Kategori</label>
+                            <select v-model="modalBahan.form.kategori" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold focus:outline-none">
+                                <option value="Bubuk">Bubuk</option>
+                                <option value="Cair">Cair</option>
+                                <option value="Kemasan">Kemasan</option>
+                                <option value="Lainnya">Lainnya</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Merk / Brand</label>
+                            <input v-model="modalBahan.form.merk" type="text" required placeholder="Contoh: Nutrifarm" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Berat/Volume Bersih</label>
+                            <input v-model.number="modalBahan.form.beratBersih" type="number" required placeholder="Contoh: 500" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Satuan</label>
+                            <select v-model="modalBahan.form.satuan" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold focus:outline-none">
+                                <option value="gram">gram</option>
+                                <option value="ml">ml</option>
+                                <option value="pcs">pcs</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Harga Beli (Rp)</label>
+                            <input v-model.number="modalBahan.form.hargaBeli" type="number" required placeholder="Contoh: 120000" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Pemasok / Supplier</label>
+                            <input v-model="modalBahan.form.supplier" type="text" placeholder="Distributor Resmi" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Stok Saat Ini</label>
+                            <input v-model.number="modalBahan.form.stok" type="number" required placeholder="Contoh: 1000" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Ambang Stok Minimum</label>
+                            <input v-model.number="modalBahan.form.stokMin" type="number" required placeholder="Contoh: 100" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Catatan Tambahan</label>
+                        <textarea v-model="modalBahan.form.catatan" placeholder="Suhu penyimpanan, instruksi pencampuran dsb." class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none h-16 resize-none"></textarea>
+                    </div>
+
+                    <div class="flex justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-slate-700">
+                        <button type="button" @click="modalBahan.show = false" class="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold transition">Batal</button>
+                        <button type="submit" class="px-5 py-2 bg-matcha-600 hover:bg-matcha-700 text-white rounded-xl text-xs font-black transition shadow-sm">Simpan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- MODAL: ADD/EDIT RESEP MENU -->
+        <div v-if="modalResep.show" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-2xl shadow-2xl border border-slate-100 dark:border-slate-700 max-h-[90vh] overflow-y-auto animate-scale-in">
+                <h3 class="text-lg font-black mb-4">{{ modalResep.mode === 'add' ? 'Buat Resep Menu Baru' : 'Edit Resep Menu' }}</h3>
+                <form @submit.prevent="saveResep" class="space-y-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="sm:col-span-2">
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Nama Menu Minuman</label>
+                            <input v-model="modalResep.form.nama" type="text" required placeholder="Signature Matcha Latte" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Ukuran Cup Default</label>
+                            <select v-model="modalResep.form.ukuranAsal" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold focus:outline-none">
+                                <option value="12 oz">12 oz</option>
+                                <option value="16 oz">16 oz</option>
+                                <option value="22 oz">22 oz</option>
+                                <option value="24 oz">24 oz</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Ingredients Builder Section -->
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-extrabold text-slate-400 uppercase tracking-wider">Komposisi Bahan Pokok</span>
+                            <button type="button" @click="addIngredientRow" class="px-2.5 py-1 bg-matcha-50 hover:bg-matcha-100 dark:bg-matcha-950 dark:text-matcha-300 text-[10px] font-extrabold rounded-lg border border-matcha-200">
+                                + Baris Bahan
+                            </button>
+                        </div>
+
+                        <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                            <div v-for="(row, idx) in modalResep.form.bahanList" :key="idx" class="flex gap-2 items-center">
+                                <select v-model="row.bahanId" class="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none">
+                                    <option v-for="b in bahan" :key="b.id" :value="b.id">{{ b.nama }} ({{ b.merk }})</option>
+                                </select>
+                                <div class="w-28 flex items-center bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2 shrink-0">
+                                    <input v-model.number="row.jumlah" type="number" required placeholder="Jumlah" class="w-full bg-transparent border-none outline-none py-1.5 text-right pr-1 text-xs">
+                                    <span class="text-[10px] text-slate-400 font-extrabold">{{ getBahanUnit(row.bahanId) }}</span>
+                                </div>
+                                <button type="button" @click="removeIngredientRow(idx)" class="p-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 rounded-lg shrink-0">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Additional Overheads Checklist Section -->
+                    <div class="space-y-3">
+                        <span class="text-xs font-extrabold text-slate-400 uppercase tracking-wider block">Biaya Tambahan & Operasional (Overheads)</span>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-48 overflow-y-auto p-1">
+                            <div v-for="(ov, idx) in modalResep.form.overheads" :key="idx" class="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800">
+                                <div class="flex items-center gap-2">
+                                    <input type="checkbox" v-model="ov.aktif" class="accent-matcha-600 cursor-pointer">
+                                    <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">{{ ov.nama }}</span>
+                                </div>
+                                <div class="w-24">
+                                    <input type="number" v-model.number="ov.biaya" class="w-full text-right bg-transparent border-b border-dashed border-slate-300 dark:border-slate-600 text-xs font-bold outline-none">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Target Margin Keuntungan (%)</label>
+                            <select v-model.number="modalResep.form.targetMargin" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold focus:outline-none">
+                                <option value="30">30% (Standard)</option>
+                                <option value="40">40% (Medium)</option>
+                                <option value="50">50% (Rekomendasi)</option>
+                                <option value="60">60% (Premium Brand)</option>
+                                <option value="70">70% (Premium Cafe)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Catatan Revisi / Versi</label>
+                            <input v-model="modalResep.form.catatanVersi" type="text" placeholder="Contoh: Mengubah susu barista" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-slate-700">
+                        <button type="button" @click="modalResep.show = false" class="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold transition">Batal</button>
+                        <button type="submit" class="px-5 py-2 bg-matcha-600 hover:bg-matcha-700 text-white rounded-xl text-xs font-black transition">Simpan Resep</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- MODAL: RECIPE SOP PRINT CARD -->
+        <div v-if="modalSop.show" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-xl shadow-2xl border border-slate-100 dark:border-slate-700 animate-scale-in relative">
+                <div id="sop-print-area" class="p-6 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-2xl border-2 border-dashed border-matcha-500 shadow-inner">
+                    <div class="text-center pb-4 border-b border-slate-200 dark:border-slate-700">
+                        <span class="text-xs uppercase tracking-widest bg-matcha-100 dark:bg-matcha-950 text-matcha-800 dark:text-matcha-300 font-extrabold px-3 py-1 rounded-full">
+                            STANDARD OPERATING PROCEDURE (SOP)
+                        </span>
+                        <h3 class="text-2xl font-black mt-3">{{ modalSop.resep.nama }}</h3>
+                        <p class="text-xs text-slate-400">Takaran dasar saji: {{ modalSop.resep.ukuranAsal }}</p>
+                    </div>
+
+                    <div class="py-4 space-y-4">
+                        <div>
+                            <h4 class="text-xs font-extrabold text-slate-400 uppercase tracking-wider mb-2">Instruksi Pembuatan Barista:</h4>
+                            <ol class="list-decimal list-inside text-xs space-y-2.5 leading-relaxed text-slate-700 dark:text-slate-300">
+                                <li>Siapkan cangkir penyajian dengan ukuran standard {{ modalSop.resep.ukuranAsal }}.</li>
+                                <li v-for="(ing, i) in modalSop.resep.bahanList" :key="i">
+                                    Takar & masukkan <strong class="text-matcha-600 font-black">{{ ing.jumlah }} {{ getBahanUnit(ing.bahanId) }}</strong> {{ getBahanName(ing.bahanId) }}.
+                                </li>
+                                <li>Tambahkan seluruh perlengkapan overhead saji aktif yang diperlukan.</li>
+                                <li>Aduk rata / shake menggunakan blender/shaker hingga seluruh bahan terlarut sempurna.</li>
+                                <li>Minuman siap disajikan dingin dengan penutup cup higienis.</li>
+                            </ol>
+                        </div>
+
+                        <div class="p-4 bg-matcha-50/50 dark:bg-matcha-950/20 rounded-xl border border-matcha-100/50 text-[10px] space-y-1 font-semibold">
+                            <span class="text-matcha-800 dark:text-matcha-300 uppercase font-bold tracking-wider block mb-1">Informasi Bisnis Internal:</span>
+                            <p>HPP Pokok: Rp {{ formatRupiah(calculateHpp(modalSop.resep)) }}</p>
+                            <p>Rekomendasi Jual: Rp {{ formatRupiah(calculateRecommendedPrice(calculateHpp(modalSop.resep), modalSop.resep.targetMargin)) }}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2.5 mt-6 pt-4 border-t border-slate-100 dark:border-slate-700">
+                    <button type="button" @click="modalSop.show = false" class="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold transition">Tutup SOP</button>
+                    <button type="button" @click="printSop" class="px-5 py-2 bg-matcha-600 hover:bg-matcha-700 text-white rounded-xl text-xs font-black transition flex items-center gap-2">
+                        <i data-lucide="printer" class="w-4 h-4"></i> Cetak / PDF SOP
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: RECIPE SIZE CONVERTOR -->
+        <div v-if="modalResize.show" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-lg shadow-2xl border border-slate-100 dark:border-slate-700 animate-scale-in">
+                <h3 class="text-lg font-black mb-2">Kalkulator Resize Resep</h3>
+                <p class="text-xs text-slate-400 mb-6">Ubah porsi secara otomatis berdasarkan rasio target cup yang diinginkan.</p>
+
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Ukuran Asal</label>
+                        <input type="text" disabled :value="modalResize.resep.ukuranAsal" class="w-full px-4 py-2 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-500">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold text-slate-400 uppercase mb-1">Target Ukuran Baru</label>
+                        <select v-model.number="modalResize.targetOz" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-extrabold focus:outline-none">
+                            <option value="12">12 oz (Kecil)</option>
+                            <option value="16">16 oz (Sedang)</option>
+                            <option value="22">22 oz (Besar)</option>
+                            <option value="24">24 oz (Jumbo)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="space-y-4 bg-slate-50 dark:bg-slate-900/60 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
+                    <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Takaran Terkonversi (Proporsional):</span>
+                    
+                    <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                        <div v-for="(ing, idx) in resizedIngredients" :key="idx" class="flex justify-between items-center text-xs border-b border-dashed border-slate-100 dark:border-slate-800 pb-2">
+                            <span class="font-bold text-slate-700 dark:text-slate-300">🌿 {{ ing.nama }}</span>
+                            <div class="text-right flex items-center gap-2">
+                                <span class="text-[10px] text-slate-400 italic">({{ ing.jumlahAwal }} {{ ing.satuan }})</span>
+                                <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400"></i>
+                                <span class="font-extrabold text-matcha-600 dark:text-matcha-400">{{ ing.jumlahBaru }} {{ ing.satuan }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end mt-6 pt-4 border-t border-slate-100 dark:border-slate-700">
+                    <button type="button" @click="modalResize.show = false" class="w-full py-2 bg-matcha-600 hover:bg-matcha-700 text-white rounded-xl text-xs font-bold transition">Tutup Kalkulasi</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: IMPORT CSV -->
+        <div v-if="modalImport.show" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-md shadow-2xl border border-slate-100 dark:border-slate-700 animate-scale-in">
+                <h3 class="text-lg font-black mb-2">Import Data Hub</h3>
+                <p class="text-xs text-slate-400 mb-6">Pilih berkas CSV cadangan Anda untuk memulihkan seluruh database bahan baku.</p>
+                <div class="space-y-4">
+                    <input type="file" @change="handleFileImport" accept=".csv" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-matcha-50 file:text-matcha-750 hover:file:bg-matcha-100 transition">
+                    <div class="flex justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-slate-700">
+                        <button type="button" @click="modalImport.show = false" class="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold transition">Batal</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted, nextTick } = Vue;
+
+        createApp({
+            setup() {
+                // Application Navigation State
+                const activeTab = ref('dashboard');
+                const darkMode = ref(false);
+                const storageMode = ref('local');
+                
+                // Tabs Definitions
+                const tabs = [
+                    { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+                    { id: 'bahan', label: 'Database Bahan', icon: 'package-open' },
+                    { id: 'resep', label: 'Database Menu', icon: 'coffee' },
+                    { id: 'simulasi', label: 'Simulator Laba', icon: 'sliders' },
+                    { id: 'analisis', label: 'Analisis Bisnis', icon: 'line-chart' }
+                ];
+
+                const activeTabLabel = computed(() => {
+                    const t = tabs.find(item => item.id === activeTab.value);
+                    return t ? t.label : 'Hub';
+                });
+
+                // Default Mock Data for Instant Sandbox Testing
+                const defaultBahan = [
+                    { id: 'b1', nama: 'Matcha Powder Premium', kategori: 'Bubuk', merk: 'Nutrifarm', beratBersih: 500, satuan: 'gram', hargaBeli: 120000, supplier: 'Nutrifarm Indonesia', catatan: 'Simpan di tempat kering', stok: 1200, stokMin: 200 },
+                    { id: 'b2', nama: 'Fresh Milk Barista', kategori: 'Cair', merk: 'Greenfields', beratBersih: 1000, satuan: 'ml', hargaBeli: 28000, supplier: 'Greenfields Distributor', catatan: 'Selalu simpan di kulkas suhu 4°C', stok: 5000, stokMin: 1000 },
+                    { id: 'b3', nama: 'Creamer Powder', kategori: 'Bubuk', merk: 'Max Creamer', beratBersih: 1000, satuan: 'gram', hargaBeli: 45000, supplier: 'Sinar Abadi', catatan: 'Bahan pengental latte', stok: 2500, stokMin: 500 },
+                    { id: 'b4', nama: 'Gula Aren Cair', kategori: 'Cair', merk: 'Local Sweetener', beratBersih: 1000, satuan: 'ml', hargaBeli: 35000, supplier: 'Koperasi Tani', catatan: 'Manis alami khas nusantara', stok: 3000, stokMin: 500 },
+                    { id: 'b5', nama: 'Cup 16 oz Oval', kategori: 'Kemasan', merk: 'Starindo', beratBersih: 50, satuan: 'pcs', hargaBeli: 25000, supplier: 'Kemasan Indo', catatan: 'Isi 50 pcs per pack', stok: 150, stokMin: 50 },
+                    { id: 'b6', nama: 'Sedotan Bambu Steril', kategori: 'Kemasan', merk: 'Eco Straw', beratBersih: 100, satuan: 'pcs', hargaBeli: 12000, supplier: 'Eco Straw', catatan: 'Eco-friendly', stok: 300, stokMin: 50 }
+                ];
+
+                const defaultResep = [
+                    {
+                        id: 'r1',
+                        nama: 'Signature Matcha Latte',
+                        ukuranAsal: '16 oz',
+                        bahanList: [
+                            { bahanId: 'b1', jumlah: 6 },
+                            { bahanId: 'b2', jumlah: 150 },
+                            { bahanId: 'b3', jumlah: 10 },
+                            { bahanId: 'b4', jumlah: 20 }
+                        ],
+                        overheads: [
+                            { nama: 'Cup 16 oz Oval', biaya: 500, aktif: true },
+                            { nama: 'Sedotan Bambu Steril', biaya: 120, aktif: true },
+                            { nama: 'Seal Plastik', biaya: 150, aktif: true },
+                            { nama: 'Stiker Brand', biaya: 200, aktif: true },
+                            { nama: 'Listrik & Gas', biaya: 350, aktif: true },
+                            { nama: 'Tenaga Kerja', biaya: 1000, aktif: true }
+                        ],
+                        targetMargin: 60,
+                        riwayat: [
+                            { versi: 1, tanggal: '2026-01-01 10:00', catatan: 'Resep awal rilis rasa matcha pekat' }
+                        ]
+                    },
+                    {
+                        id: 'r2',
+                        nama: 'Matcha Cream Cheese Special',
+                        ukuranAsal: '16 oz',
+                        bahanList: [
+                            { bahanId: 'b1', jumlah: 5 },
+                            { bahanId: 'b2', jumlah: 120 },
+                            { bahanId: 'b3', jumlah: 15 },
+                            { bahanId: 'b4', jumlah: 15 }
+                        ],
+                        overheads: [
+                            { nama: 'Cup 16 oz Oval', biaya: 500, aktif: true },
+                            { nama: 'Sedotan Bambu Steril', biaya: 120, aktif: true },
+                            { nama: 'Seal Plastik', biaya: 150, aktif: true },
+                            { nama: 'Stiker Brand', biaya: 200, aktif: true },
+                            { nama: 'Listrik & Gas', biaya: 350, aktif: true },
+                            { nama: 'Tenaga Kerja', biaya: 1000, aktif: true }
+                        ],
+                        targetMargin: 50,
+                        riwayat: [
+                            { versi: 1, tanggal: '2026-01-10 14:30', catatan: 'Penyesuaian keju gurih' }
+                        ]
+                    }
+                ];
+
+                // Core Reactive States with sandbox local fallback guards
+                const bahan = ref([]);
+                const resep = ref([]);
+                const penjualanLog = ref([]);
+
+                // Load Data Safely from LocalStorage
+                const loadAllData = () => {
+                    try {
+                        const savedBahan = localStorage.getItem('matchakeun_bahan_v2');
+                        const savedResep = localStorage.getItem('matchakeun_resep_v2');
+                        const savedSales = localStorage.getItem('matchakeun_sales_v2');
+
+                        bahan.value = savedBahan ? JSON.parse(savedBahan) : defaultBahan;
+                        resep.value = savedResep ? JSON.parse(savedResep) : defaultResep;
+                        penjualanLog.value = savedSales ? JSON.parse(savedSales) : [];
+                    } catch (err) {
+                        console.warn("Storage restricted inside sandboxed environment. Using session states.", err);
+                        bahan.value = defaultBahan;
+                        resep.value = defaultResep;
+                        penjualanLog.value = [];
+                    }
+                };
+
+                // Save Data Safely to LocalStorage
+                const saveData = () => {
+                    try {
+                        localStorage.setItem('matchakeun_bahan_v2', JSON.stringify(bahan.value));
+                        localStorage.setItem('matchakeun_resep_v2', JSON.stringify(resep.value));
+                        localStorage.setItem('matchakeun_sales_v2', JSON.stringify(penjualanLog.value));
+                    } catch (err) {
+                        console.warn("Could not write to localStorage.", err);
+                    }
+                };
+
+                // Search & Filters state
+                const searchBahanQuery = ref('');
+                const filterKategori = ref('Semua');
+                const searchResepQuery = ref('');
+
+                // Modals States
+                const modalBahan = ref({ show: false, mode: 'add', form: {} });
+                const modalResep = ref({ show: false, mode: 'add', form: {} });
+                const modalSop = ref({ show: false, resep: {} });
+                const modalResize = ref({ show: false, resep: {}, targetOz: 16 });
+                const modalImport = ref({ show: false });
+
+                // Simulation Specific Interactive States
+                const simResepId = ref('');
+                const simHarga = ref(15000);
+                const simDiskon = ref(0);
+                const simPajak = ref(0);
+                const simVolumeHari = ref(50);
+                const simHariBuka = ref(30);
+
+                // Helper Pricing & Cost Calculator Functions
+                const getUnitCost = (item) => {
+                    if (!item.beratBersih || !item.hargaBeli) return 0;
+                    return item.hargaBeli / item.beratBersih;
+                };
+
+                const getBahanName = (id) => {
+                    const b = bahan.value.find(item => item.id === id);
+                    return b ? b.nama : 'Bahan Baku';
+                };
+
+                const getBahanUnit = (id) => {
+                    const b = bahan.value.find(item => item.id === id);
+                    return b ? b.satuan : 'g';
+                };
+
+                const calculateIngredientCost = (ing) => {
+                    const b = bahan.value.find(item => item.id === ing.bahanId);
+                    if (!b) return 0;
+                    return getUnitCost(b) * ing.jumlah;
+                };
+
+                const calculateHpp = (menu) => {
+                    let cost = 0;
+                    // Sum basic ingredients
+                    menu.bahanList.forEach(ing => {
+                        cost += calculateIngredientCost(ing);
+                    });
+                    // Sum active overheads
+                    menu.overheads.forEach(ov => {
+                        if (ov.aktif) cost += ov.biaya;
+                    });
+                    return Math.round(cost);
+                };
+
+                const calculateRecommendedPrice = (hpp, margin) => {
+                    if (margin >= 100 || margin < 0) return hpp;
+                    return Math.round(hpp / (1 - (margin / 100)));
+                };
+
+                const formatRupiah = (val) => {
+                    if (isNaN(val)) return '0';
+                    return Number(val).toLocaleString('id-ID');
+                };
+
+                // Computed filtered bahan lists
+                const filteredBahan = computed(() => {
+                    return bahan.value.filter(item => {
+                        const matchesSearch = item.nama.toLowerCase().includes(searchBahanQuery.value.toLowerCase()) ||
+                                              item.merk.toLowerCase().includes(searchBahanQuery.value.toLowerCase()) ||
+                                              item.supplier.toLowerCase().includes(searchBahanQuery.value.toLowerCase());
+                        const matchesKategori = filterKategori.value === 'Semua' || item.kategori === filterKategori.value;
+                        return matchesSearch && matchesKategori;
+                    });
+                });
+
+                // Computed filtered resep list
+                const filteredResep = computed(() => {
+                    return resep.value.filter(item => {
+                        return item.nama.toLowerCase().includes(searchResepQuery.value.toLowerCase());
+                    });
+                });
+
+                // Statistical Calculations for Dashboard Widget Analytics
+                const stats = computed(() => {
+                    let totalHpp = 0;
+                    let maxProfit = -Infinity;
+                    let maxProfitMenu = null;
+                    let highestHpp = -Infinity;
+                    let highestHppMenu = null;
+
+                    resep.value.forEach(menu => {
+                        const hpp = calculateHpp(menu);
+                        totalHpp += hpp;
+                        
+                        const recommendPrice = calculateRecommendedPrice(hpp, menu.targetMargin);
+                        const profit = recommendPrice - hpp;
+
+                        if (profit > maxProfit) {
+                            maxProfit = profit;
+                            maxProfitMenu = menu;
+                        }
+
+                        if (hpp > highestHpp) {
+                            highestHpp = hpp;
+                            highestHppMenu = menu;
+                        }
+                    });
+
+                    const lowStockItems = bahan.value.filter(b => b.stok <= b.stokMin);
+
+                    return {
+                        totalBahan: bahan.value.length,
+                        totalMenu: resep.value.length,
+                        avgHpp: resep.value.length ? Math.round(totalHpp / resep.value.length) : 0,
+                        maxProfitMenu,
+                        highestHppMenu,
+                        lowStockItems
+                    };
+                });
+
+                // Simulation Projections Computed Calculations
+                const currentSimHpp = computed(() => {
+                    const r = resep.value.find(item => item.id === simResepId.value);
+                    return r ? calculateHpp(r) : 0;
+                });
+
+                const simResults = computed(() => {
+                    const priceAfterDiskon = simHarga.value * (1 - (simDiskon.value / 100));
+                    const priceAfterMerchant = priceAfterDiskon * (1 - (simPajak.value / 100));
+                    const labaPerCup = priceAfterMerchant - currentSimHpp.value;
+                    const marginPersen = priceAfterMerchant > 0 ? (labaPerCup / priceAfterMerchant) * 100 : 0;
+
+                    const labaHari = labaPerCup * simVolumeHari.value;
+                    const labaMinggu = labaHari * 7;
+                    const labaBulan = labaHari * simHariBuka.value;
+                    const labaTahun = labaBulan * 12;
+
+                    // BEP assuming 1.500.000 fixed overhead startup
+                    const bepCup = labaPerCup > 0 ? Math.ceil(1500000 / labaPerCup) : '∞';
+
+                    return {
+                        labaPerCup,
+                        marginPersen,
+                        labaHari,
+                        labaMinggu,
+                        labaBulan,
+                        labaTahun,
+                        bepCup
+                    };
+                });
+
+                // Resizing Proporsional calculation values
+                const resizedIngredients = computed(() => {
+                    if (!modalResize.value.resep.bahanList) return [];
+                    const parseOz = (str) => {
+                        const num = parseInt(str);
+                        return isNaN(num) ? 16 : num;
+                    };
+                    const fromOz = parseOz(modalResize.value.resep.ukuranAsal);
+                    const toOz = modalResize.value.targetOz;
+                    const multiplier = toOz / fromOz;
+
+                    return modalResize.value.resep.bahanList.map(item => {
+                        return {
+                            nama: getBahanName(item.bahanId),
+                            satuan: getBahanUnit(item.bahanId),
+                            jumlahAwal: item.jumlah,
+                            jumlahBaru: Number((item.jumlah * multiplier).toFixed(2))
+                        };
+                    });
+                });
+
+                // Ingredient Form Action Logic
+                const openBahanModal = (mode, item = null) => {
+                    modalBahan.value.mode = mode;
+                    if (mode === 'add') {
+                        modalBahan.value.form = {
+                            nama: '', kategori: 'Bubuk', merk: '', beratBersih: 500, satuan: 'gram', hargaBeli: 50000, supplier: '', stok: 1000, stokMin: 100, catatan: ''
+                        };
+                    } else {
+                        modalBahan.value.form = { ...item };
+                    }
+                    modalBahan.value.show = true;
+                };
+
+                const saveBahan = () => {
+                    if (modalBahan.value.mode === 'add') {
+                        const newB = { ...modalBahan.value.form, id: 'b_' + Date.now() };
+                        bahan.value.push(newB);
+                    } else {
+                        const idx = bahan.value.findIndex(b => b.id === modalBahan.value.form.id);
+                        if (idx !== -1) bahan.value[idx] = { ...modalBahan.value.form };
+                    }
+                    saveData();
+                    modalBahan.value.show = false;
+                    nextTick(() => { lucide.createIcons(); });
+                };
+
+                const deleteBahan = (id) => {
+                    if (confirm("Apakah Anda yakin ingin menghapus bahan baku ini?")) {
+                        bahan.value = bahan.value.filter(b => b.id !== id);
+                        saveData();
+                        nextTick(() => { lucide.createIcons(); });
+                    }
+                };
+
+                // Recipe Form Action Logic
+                const openResepModal = (mode, item = null) => {
+                    modalResep.value.mode = mode;
+                    if (mode === 'add') {
+                        modalResep.value.form = {
+                            nama: '',
+                            ukuranAsal: '16 oz',
+                            targetMargin: 50,
+                            catatanVersi: 'Resep Baru',
+                            bahanList: [{ bahanId: bahan.value[0]?.id || '', jumlah: 0 }],
+                            overheads: [
+                                { nama: 'Cup 16 oz Oval', biaya: 500, aktif: true },
+                                { nama: 'Sedotan Bambu Steril', biaya: 120, aktif: true },
+                                { nama: 'Seal Plastik', biaya: 150, aktif: true },
+                                { nama: 'Stiker Brand', biaya: 200, aktif: true },
+                                { nama: 'Listrik & Gas', biaya: 350, aktif: true },
+                                { nama: 'Tenaga Kerja', biaya: 1000, aktif: true }
+                            ]
+                        };
+                    } else {
+                        // Deep clone to prevent direct reactive bindings side effects during cancel
+                        modalResep.value.form = JSON.parse(JSON.stringify(item));
+                    }
+                    modalResep.value.show = true;
+                    nextTick(() => { lucide.createIcons(); });
+                };
+
+                const addIngredientRow = () => {
+                    modalResep.value.form.bahanList.push({ bahanId: bahan.value[0]?.id || '', jumlah: 0 });
+                    nextTick(() => { lucide.createIcons(); });
+                };
+
+                const removeIngredientRow = (idx) => {
+                    modalResep.value.form.bahanList.splice(idx, 1);
+                };
+
+                const saveResep = () => {
+                    const form = modalResep.value.form;
+                    const timestamp = new Date().toLocaleString('id-ID');
+                    
+                    const riwayatEntry = {
+                        versi: form.riwayat ? form.riwayat.length + 1 : 1,
+                        tanggal: timestamp,
+                        catatan: form.catatanVersi || 'Penyesuaian resep'
+                    };
+
+                    if (modalResep.value.mode === 'add') {
+                        const newR = {
+                            id: 'r_' + Date.now(),
+                            nama: form.nama,
+                            ukuranAsal: form.ukuranAsal,
+                            bahanList: form.bahanList.filter(row => row.jumlah > 0),
+                            overheads: form.overheads,
+                            targetMargin: form.targetMargin,
+                            riwayat: [riwayatEntry]
+                        };
+                        resep.value.push(newR);
+                    } else {
+                        const idx = resep.value.findIndex(r => r.id === form.id);
+                        if (idx !== -1) {
+                            form.bahanList = form.bahanList.filter(row => row.jumlah > 0);
+                            form.riwayat.push(riwayatEntry);
+                            resep.value[idx] = form;
+                        }
+                    }
+                    saveData();
+                    modalResep.value.show = false;
+                    nextTick(() => { lucide.createIcons(); });
+                };
+
+                const deleteResep = (id) => {
+                    if (confirm("Apakah Anda yakin ingin menghapus resep menu ini?")) {
+                        resep.value = resep.value.filter(r => r.id !== id);
+                        saveData();
+                        nextTick(() => { lucide.createIcons(); });
+                    }
+                };
+
+                const duplicateResep = (item) => {
+                    const dup = JSON.parse(JSON.stringify(item));
+                    dup.id = 'r_' + Date.now();
+                    dup.nama = dup.nama + " (Salinan)";
+                    dup.riwayat = [{ versi: 1, tanggal: new Date().toLocaleString('id-ID'), catatan: 'Salinan Resep' }];
+                    resep.value.push(dup);
+                    saveData();
+                    nextTick(() => { lucide.createIcons(); });
+                };
+
+                // SOP Card Print trigger
+                const openSopModal = (item) => {
+                    modalSop.value.resep = item;
+                    modalSop.value.show = true;
+                    nextTick(() => { lucide.createIcons(); });
+                };
+
+                const printSop = () => {
+                    window.print();
+                };
+
+                // Resize Modal trigger
+                const openResizeModal = (item) => {
+                    modalResize.value.resep = item;
+                    modalResize.value.targetOz = parseInt(item.ukuranAsal) || 16;
+                    modalResize.value.show = true;
+                    nextTick(() => { lucide.createIcons(); });
+                };
+
+                // Record Sale Log and deduct stock automatically
+                const logPenjualan = () => {
+                    const r = resep.value.find(item => item.id === simResepId.value);
+                    if (!r) return;
+
+                    // Deduct stock levels safely
+                    let canProceed = true;
+                    r.bahanList.forEach(ing => {
+                        const b = bahan.value.find(item => item.id === ing.bahanId);
+                        if (b) {
+                            const deduction = ing.jumlah * simVolumeHari.value;
+                            if (b.stok < deduction) {
+                                canProceed = false;
+                            }
+                        }
+                    });
+
+                    if (!canProceed) {
+                        if (!confirm("Peringatan: Stok beberapa bahan baku tidak mencukupi untuk memproses jumlah penjualan ini. Lanjutkan pengurangan stok?")) {
+                            return;
+                        }
+                    }
+
+                    // Perform Deduct
+                    bahan.value = bahan.value.map(b => {
+                        const ing = r.bahanList.find(i => i.bahanId === b.id);
+                        if (ing) {
+                            const deduction = ing.jumlah * simVolumeHari.value;
+                            b.stok = Math.max(0, b.stok - deduction);
+                        }
+                        return b;
+                    });
+
+                    // Add log entry
+                    const newLog = {
+                        id: 's_' + Date.now(),
+                        namaResep: r.nama,
+                        jumlahCup: simVolumeHari.value,
+                        tanggal: new Date().toLocaleString('id-ID'),
+                        totalPendapatan: simHarga.value * simVolumeHari.value,
+                        totalKeuntungan: simResults.value.labaHari
+                    };
+
+                    penjualanLog.value.unshift(newLog);
+                    saveData();
+                    alert(`Berhasil mencatat ${simVolumeHari.value} Cup penjualan! Stok bahan otomatis terpotong.`);
+                };
+
+                // Backup and Migration utilities (CSV Import/Export)
+                const exportBahanCsv = () => {
+                    let csv = 'ID,Nama Bahan,Kategori,Merk,Berat Bersih,Satuan,Harga Beli,Supplier\n';
+                    bahan.value.forEach(b => {
+                        csv += `"${b.id}","${b.nama}","${b.kategori}","${b.merk}",${b.beratBersih},"${b.satuan}",${b.hargaBeli},"${b.supplier}"\n`;
+                    });
+                    
+                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                    const link = document.createElement("a");
+                    const url = URL.createObjectURL(blob);
+                    link.setAttribute("href", url);
+                    link.setAttribute("download", `database_bahan_${new Date().toISOString().split('T')[0]}.csv`);
+                    link.style.visibility = 'hidden';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                };
+
+                const openImportModal = () => {
+                    modalImport.value.show = true;
+                };
+
+                const handleFileImport = (event) => {
+                    const file = event.target.files[0];
+                    if (!file) return;
+
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        try {
+                            const text = e.target.result;
+                            const lines = text.split('\n');
+                            const imported = [];
+                            
+                            // Simple CSV Parser skips headers
+                            for (let i = 1; i < lines.length; i++) {
+                                if (!lines[i].trim()) continue;
+                                const parts = lines[i].split(',').map(p => p.replace(/^"|"$/g, '').trim());
+                                if (parts.length >= 7) {
+                                    imported.push({
+                                        id: parts[0] || 'b_' + Date.now() + i,
+                                        nama: parts[1],
+                                        kategori: parts[2] || 'Bubuk',
+                                        merk: parts[3] || 'Umum',
+                                        beratBersih: parseFloat(parts[4]) || 1,
+                                        satuan: parts[5] || 'gram',
+                                        hargaBeli: parseFloat(parts[6]) || 0,
+                                        supplier: parts[7] || '',
+                                        stok: 1000,
+                                        stokMin: 100,
+                                        catatan: ''
+                                    });
+                                }
+                            }
+                            
+                            if (imported.length > 0) {
+                                bahan.value = [...bahan.value, ...imported];
+                                saveData();
+                                alert(`Sukses mengimport ${imported.length} bahan baku baru.`);
+                                modalImport.value.show = false;
+                            } else {
+                                alert("Format file CSV tidak sesuai.");
+                            }
+                        } catch (err) {
+                            alert("Gagal membaca file CSV.");
+                        }
+                    };
+                    reader.readAsText(file);
+                };
+
+                const exportAllData = () => {
+                    const packet = {
+                        bahan: bahan.value,
+                        resep: resep.value,
+                        penjualanLog: penjualanLog.value
+                    };
+                    const blob = new Blob([JSON.stringify(packet, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `matchakeun_backup_${new Date().toISOString().split('T')[0]}.json`;
+                    a.click();
+                };
+
+                // Dark mode class manipulator
+                const toggleDarkMode = () => {
+                    darkMode.value = !darkMode.value;
+                    const root = document.documentElement;
+                    if (darkMode.value) {
+                        root.classList.add('dark');
+                    } else {
+                        root.classList.remove('dark');
+                    }
+                };
+
+                const onSimResepChange = () => {
+                    const r = resep.value.find(item => item.id === simResepId.value);
+                    if (r) {
+                        const hpp = calculateHpp(r);
+                        simHarga.value = calculateRecommendedPrice(hpp, r.targetMargin);
+                    }
+                };
+
+                // Initialization Lifecycles
+                onMounted(() => {
+                    loadAllData();
+                    if (resep.value.length > 0) {
+                        simResepId.value = resep.value[0].id;
+                        onSimResepChange();
+                    }
+                    // Boot up lucide vector icons globally
+                    lucide.createIcons();
+                });
+
+                return {
+                    activeTab,
+                    activeTabLabel,
+                    tabs,
+                    darkMode,
+                    storageMode,
+                    bahan,
+                    resep,
+                    penjualanLog,
+                    searchBahanQuery,
+                    filterKategori,
+                    searchResepQuery,
+                    modalBahan,
+                    modalResep,
+                    modalSop,
+                    modalResize,
+                    modalImport,
+                    simResepId,
+                    simHarga,
+                    simDiskon,
+                    simPajak,
+                    simVolumeHari,
+                    simHariBuka,
+                    getUnitCost,
+                    getBahanName,
+                    getBahanUnit,
+                    calculateIngredientCost,
+                    calculateHpp,
+                    calculateRecommendedPrice,
+                    formatRupiah,
+                    filteredBahan,
+                    filteredResep,
+                    stats,
+                    currentSimHpp,
+                    simResults,
+                    resizedIngredients,
+                    openBahanModal,
+                    saveBahan,
+                    deleteBahan,
+                    openResepModal,
+                    addIngredientRow,
+                    removeIngredientRow,
+                    saveResep,
+                    deleteResep,
+                    duplicateResep,
+                    openSopModal,
+                    printSop,
+                    openResizeModal,
+                    logPenjualan,
+                    exportBahanCsv,
+                    openImportModal,
+                    handleFileImport,
+                    exportAllData,
+                    toggleDarkMode,
+                    onSimResepChange
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+  </html>
